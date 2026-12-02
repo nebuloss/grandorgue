@@ -9,27 +9,47 @@
 
 #include <wx/gdicmn.h>
 
-GOFont::GOFont() : m_Name(), m_Points(0), m_Scale(0) {
-  m_Font = *wxNORMAL_FONT;
+GOFont::GOFont() : m_Points(0), m_IsFontReady(false), m_Scale(0) {}
+
+void GOFont::PrepareFont() const {
+  if (!m_IsFontReady) {
+    m_Font = *wxNORMAL_FONT;
+    m_Name = wxEmptyString;
+    for (const wxString &name : m_RequestedNames) {
+      wxFont newFont = m_Font;
+
+      if (newFont.SetFaceName(name)) {
+        m_Font = newFont;
+        m_Name = name;
+      }
+    }
+    if (m_Points)
+      m_Font.SetPointSize(m_Points);
+    m_IsFontReady = true;
+  }
+}
+
+const wxString &GOFont::GetName() const {
+  PrepareFont();
+  return m_Name;
 }
 
 void GOFont::SetName(const wxString &name) {
   if (name == wxEmptyString)
     return;
-  wxFont new_font = m_Font;
-  if (new_font.SetFaceName(name)) {
-    m_Font = new_font;
-    m_Name = name;
-    m_Scale = 0;
-  }
+  m_RequestedNames.push_back(name);
+  m_IsFontReady = false;
+  m_Scale = 0;
 }
+
 void GOFont::SetPoints(unsigned points) {
-  m_Font.SetPointSize(points);
   m_Points = points;
+  m_IsFontReady = false;
   m_Scale = 0;
 }
 
 wxFont GOFont::GetFont(double scale) {
+  PrepareFont();
   if (m_Scale != scale) {
     m_ScaledFont = m_Font;
     m_ScaledFont.SetPointSize(m_Points * scale);

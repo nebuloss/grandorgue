@@ -12,6 +12,8 @@
 #include "gui/GOGuiOrgan.h"
 #include "midi/objects/GOMidiPlayingObject.h"
 
+#include "GOGUISceneWriter.h"
+
 bool GOGUIMidiControl::HandleMidiConfig(bool isRightClick) {
 
   if (isRightClick && p_MidiObject) {
@@ -21,4 +23,8 @@ bool GOGUIMidiControl::HandleMidiConfig(bool isRightClick) {
       pOrgan->ShowMIDIEventDialog(*p_MidiObject, p_MidiObject);
   }
   return isRightClick;
+}
+
+void GOGUIMidiControl::WriteSceneControl(GOGUISceneWriter &writer) {
+  writer.WriteControl(wxT("control"), p_MidiObject);
 }

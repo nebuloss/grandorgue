@@ -15,6 +15,7 @@
 #include <wx/filedlg.h>
 #include <wx/image.h>
 #include <wx/menu.h>
+#include <wx/modalhook.h>
 #include <wx/msgdlg.h>
 #include <wx/platinfo.h>
 #include <wx/sizer.h>
@@ -39,6 +40,7 @@
 #include "gui/dialogs/settings/GOSettingsDialog.h"
 #include "gui/dialogs/settings/GOSettingsReason.h"
 #include "gui/panels/GOGUIPanel.h"
+#include "gui/panels/GOGUISceneWriter.h"
 #include "gui/wxcontrols/GOAudioGauge.h"
 #include "gui/wxcontrols/go_gui_utils.h"
 #include "loader/cache/GOCacheCleaner.h"
@@ -522,8 +524,40 @@ void GOAppWindow::UpdateVolumeControlWithSettings() {
   m_isMeterReady = true;
 }
 
-void GOAppWindow::Init(const wxString &filename, bool isGuiOnly) {
-  if (r_config.CheckForUpdatesAtStartup()) {
+namespace {
+
+/**
+ * Cancels every modal dialog and prints what it was about to stderr. Used
+ * while dumping a scene, which runs unattended.
+ */
+class GOUnattendedDialogHook : public wxModalDialogHook {
+protected:
+  int Enter(wxDialog *pDialog) override;
+  void Exit(wxDialog *pDialog) override {}
+};
+
+int GOUnattendedDialogHook::Enter(wxDialog *pDialog) {
+  const wxMessageDialog *pMessage = dynamic_cast<wxMessageDialog *>(pDialog);
+  const wxString text = pMessage ? pMessage->GetMessage() : wxString();
+
+  fprintf(
+    stderr,
+    "Dialog cancelled: %s %s\n",
+    pDialog->GetTitle().utf8_str().data(),
+    text.utf8_str().data());
+  return wxID_CANCEL;
+}
+
+} // namespace
+
+void GOAppWindow::Init(
+  const wxString &filename, bool isGuiOnly, const wxString &sceneDumpDir) {
+  m_SceneDumpDir = sceneDumpDir;
+  if (!m_SceneDumpDir.IsEmpty()) {
+    mp_SceneDumpDialogHook = std::make_unique<GOUnattendedDialogHook>();
+    mp_SceneDumpDialogHook->Register();
+  }
+  if (m_SceneDumpDir.IsEmpty() && r_config.CheckForUpdatesAtStartup()) {
     // Start update checker thread that will fire events to this frame
     m_UpdateCheckerThread = GOUpdateChecker::StartThread(
       GOUpdateChecker::CheckReason::STARTUP, this);
@@ -550,7 +584,7 @@ void GOAppWindow::Init(const wxString &filename, bool isGuiOnly) {
     settingsReasons.push_back(GOSettingsReason(
       _("No active MIDI input devices"), GOSettingsDialog::PAGE_MIDI_DEVICES));
 
-  if (soundProblems || midiProblems) {
+  if ((soundProblems || midiProblems) && m_SceneDumpDir.IsEmpty()) {
     wxCommandEvent event(wxEVT_COMMAND_MENU_SELECTED, ID_SETTINGS);
 
     SettingsReasons *const pReasons = new SettingsReasons(settingsReasons);
@@ -611,11 +645,11 @@ bool GOAppWindow::CloseOrgan(bool isForce) {
     if (mp_organ->IsModified()) {
       int choice = isForce ? wxYES
                            : wxMessageBox(
-                             _("The organ settings have been modified\n"
-                               "Do you want to save them?"),
-                             _("Save organ settings"),
-                             wxYES_NO | wxCANCEL | wxCENTRE,
-                             this);
+                               _("The organ settings have been modified\n"
+                                 "Do you want to save them?"),
+                               _("Save organ settings"),
+                               wxYES_NO | wxCANCEL | wxCENTRE,
+                               this);
 
       switch (choice) {
       case wxYES:
@@ -632,7 +666,9 @@ bool GOAppWindow::CloseOrgan(bool isForce) {
 
       if (m_locker.IsLocked()) {
         EnsureOrganStopped();
-        p_OrganController->SetModificationListener(nullptr);
+        // null after a failed load
+        if (p_OrganController)
+          p_OrganController->SetModificationListener(nullptr);
         p_OrganController = nullptr;
         mp_organ.reset();
         UpdatePanelMenu();
@@ -652,8 +688,35 @@ void GOAppWindow::LoadOrgan(const GOOrgan &organ, const wxString &cmb) {
 
     if (p_OrganController)
       p_OrganController->SetModificationListener(this);
-    EnsureOrganStartedIfReady();
+    if (!m_SceneDumpDir.IsEmpty())
+      DumpSceneAndExit();
+    else
+      EnsureOrganStartedIfReady();
   }
+}
+
+void GOAppWindow::DumpSceneAndExit() {
+  bool isOk = false;
+
+  if (p_OrganController) {
+    GOGUISceneWriter writer(p_OrganController->GetImageCache());
+
+    isOk = writer.WriteOrgan(*p_OrganController, m_SceneDumpDir);
+  }
+  // stdout/stderr, not wxLog: this runs unattended and the log window is
+  // about to close
+  fprintf(
+    isOk ? stdout : stderr,
+    "%s\n",
+    wxString::Format(
+      isOk ? _("Scene written to %s") : _("Cannot write the scene to %s"),
+      m_SceneDumpDir)
+      .utf8_str()
+      .data());
+  r_app.SetExitCode(isOk ? 0 : 1);
+  m_SceneDumpDir.Clear();
+  // Open() still holds the organ mutex here, so close once it has returned
+  CallAfter([this]() { Close(true); });
 }
 
 void GOAppWindow::Open(const GOOrgan &organ) {

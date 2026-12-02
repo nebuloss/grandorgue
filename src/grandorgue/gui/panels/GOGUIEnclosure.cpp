@@ -18,6 +18,7 @@
 #include "GOGUILayoutEngine.h"
 #include "GOGUIMouseState.h"
 #include "GOGUIPanel.h"
+#include "GOGUISceneWriter.h"
 
 GOGUIEnclosure::GOGUIEnclosure(GOGUIPanel *panel, GOEnclosure *control)
   : GOGUIMidiControl(panel, control, control),
@@ -353,4 +354,23 @@ bool GOGUIEnclosure::HandleMouseScroll(int x, int y, int amount) {
     return false;
   m_enclosure->Scroll(amount > 0);
   return true;
+}
+
+void GOGUIEnclosure::WriteScene(GOGUISceneWriter &writer) {
+  WriteSceneHeader(writer, wxT("enclosure"));
+  WriteSceneControl(writer);
+  writer.WritePoint(wxT("tileOffset"), m_TileOffsetX, m_TileOffsetY);
+  writer.BeginArray(wxT("images"));
+  for (const GOBitmap &bitmap : m_Bitmaps)
+    writer.WriteImage(wxEmptyString, bitmap);
+  writer.EndArray();
+  writer.WriteRect(wxT("mouseRect"), m_MouseRect);
+  writer.Write(wxT("mouseAxisStart"), m_MouseAxisStart);
+  writer.Write(wxT("mouseAxisEnd"), m_MouseAxisEnd);
+  writer.BeginObject(wxT("state"));
+  writer.Write(wxT("value"), (unsigned)m_enclosure->GetEnclosureValue());
+  writer.Write(wxT("maxValue"), (unsigned)GOEnclosure::MAX_MIDI_VALUE);
+  writer.EndObject();
+  writer.WriteText(
+    wxT("text"), m_Text, m_TextRect, m_TextColor, m_Font, m_TextWidth, true);
 }

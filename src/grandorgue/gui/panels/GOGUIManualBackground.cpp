@@ -14,6 +14,7 @@
 #include "GOGUIDisplayMetrics.h"
 #include "GOGUILayoutEngine.h"
 #include "GOGUIPanel.h"
+#include "GOGUISceneWriter.h"
 
 GOGUIManualBackground::GOGUIManualBackground(
   GOGUIPanel *panel, unsigned manual_number)
@@ -55,4 +56,21 @@ void GOGUIManualBackground::Draw(GODC &dc) {
   dc.DrawBitmap(m_VBackground, m_VRect);
   dc.DrawBitmap(m_HBackground, m_HRect);
   GOGUIControl::Draw(dc);
+}
+
+void GOGUIManualBackground::WriteScene(GOGUISceneWriter &writer) {
+  WriteSceneHeader(writer, wxT("manualBackground"));
+  writer.Write(wxT("manualNumber"), m_ManualNumber);
+  writer.BeginArray(wxT("tiles"));
+  writer.BeginObject();
+  writer.WriteRect(wxT("rect"), m_VRect);
+  writer.WritePoint(wxT("tileOffset"), 0, 0);
+  writer.WriteImage(wxT("image"), m_VBackground);
+  writer.EndObject();
+  writer.BeginObject();
+  writer.WriteRect(wxT("rect"), m_HRect);
+  writer.WritePoint(wxT("tileOffset"), 0, 0);
+  writer.WriteImage(wxT("image"), m_HBackground);
+  writer.EndObject();
+  writer.EndArray();
 }

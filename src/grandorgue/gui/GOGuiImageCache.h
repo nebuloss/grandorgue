@@ -45,6 +45,17 @@ public:
 
   const wxImage *LoadImage(
     const wxString &filename, const wxString &maskName = WX_EMPTY_STRING);
+
+  /**
+   * Finds the file and mask names an image of this cache was loaded from
+   * @param pImage an image returned by LoadImage or GetWoodImage
+   * @param outFilename the image file name (built-in images start with
+   *   GOBitmapPrefix)
+   * @param outMaskname the mask file name, empty if none
+   * @return whether the image belongs to the cache
+   */
+  bool FindImageNames(
+    const wxImage *pImage, wxString &outFilename, wxString &outMaskname) const;
 };
 
 #endif

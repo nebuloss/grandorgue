@@ -12,6 +12,7 @@
 #include <vector>
 
 #include <wx/frame.h>
+#include <wx/modalhook.h>
 
 #include "gui/size/GOResizable.h"
 #include "help/GOHelpRequestor.h"
@@ -77,6 +78,10 @@ private:
   bool m_MidiMonitor;
   bool m_isMeterReady;
   bool m_IsGuiOnly;
+  // if not empty, write the scene of the first loaded organ there and exit
+  wxString m_SceneDumpDir;
+  // answers every modal dialog while dumping: nobody is there to click
+  std::unique_ptr<wxModalDialogHook> mp_SceneDumpDialogHook;
   std::unique_ptr<GOThread> m_UpdateCheckerThread;
   GOUpdateChecker::Result m_StartupUpdateCheckerResult;
 
@@ -85,6 +90,9 @@ private:
   wxEventType m_AfterSettingsEventType;
   int m_AfterSettingsEventId;
   GOOrgan *p_AfterSettingsEventOrgan;
+
+  // Writes the scene of the loaded organ into m_SceneDumpDir and exits
+  void DumpSceneAndExit();
 
   // Updates ReleseLength in the model, in the config, and in the control
   void UpdateReleaseLength(unsigned releaseLength);
@@ -208,7 +216,17 @@ public:
     GOSoundSystem &sound);
   virtual ~GOAppWindow(void);
 
-  void Init(const wxString &filename, bool isGuiOnly);
+  /**
+   * Shows the window and loads the initial organ
+   * @param filename the organ to load, or empty for the configured default
+   * @param isGuiOnly load the panels only, no samples
+   * @param sceneDumpDir if not empty, write the panels of the loaded organ as
+   *   a scene into this directory (see GOGUISceneWriter), then exit
+   */
+  void Init(
+    const wxString &filename,
+    bool isGuiOnly,
+    const wxString &sceneDumpDir = wxEmptyString);
 
   void DoSplash(bool timeout = true);
 

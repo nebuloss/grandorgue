@@ -39,10 +39,12 @@
 #include "GOGUIManualBackground.h"
 #include "GOGUIPanelView.h"
 #include "GOGUIPanelWidget.h"
+#include "GOGUISceneWriter.h"
 #include "GOOrganController.h"
 
 GOGUIPanel::GOGUIPanel(GOOrganController *organController)
-  : m_OrganController(organController),
+  : p_listener(nullptr),
+    m_OrganController(organController),
     m_MouseState(organController->GetMouseState()),
     m_controls(0),
     m_BackgroundControls(0),
@@ -225,7 +227,7 @@ void GOGUIPanel::Load(GOConfigReader &cfg, const wxString &group) {
         wxString buffer = wxString::Format(wxT("SetterElement%03d"), i + 1);
         GOGUIControl *control = CreateGUIElement(cfg, buffer);
         if (!control)
-          throw(wxString) wxString::Format(
+          throw (wxString)wxString::Format(
             _("Unknown SetterElement in section %s"), buffer.c_str());
         LoadControl(control, cfg, buffer);
       }
@@ -316,7 +318,7 @@ void GOGUIPanel::Load(GOConfigReader &cfg, const wxString &group) {
       wxString buffer = wxString::Format(wxT("SetterElement%03d"), i + 1);
       GOGUIControl *control = CreateGUIElement(cfg, panel_prefix + buffer);
       if (!control)
-        throw(wxString) wxString::Format(
+        throw (wxString)wxString::Format(
           _("Unknown SetterElement in section %s"),
           (panel_prefix + buffer).c_str());
       LoadControl(control, cfg, panel_prefix + buffer);
@@ -726,7 +728,7 @@ void GOGUIPanel::Load(GOConfigReader &cfg, const wxString &group) {
     } else {
       GOGUIControl *control = CreateGUIElement(cfg, buffer);
       if (!control)
-        throw(wxString) wxString::Format(
+        throw (wxString)wxString::Format(
           _("Unknown SetterElement in section %s"), buffer.c_str());
       LoadControl(control, cfg, buffer);
     }
@@ -764,6 +766,11 @@ unsigned GOGUIPanel::GetWidth() { return m_metrics->GetScreenWidth(); }
 unsigned GOGUIPanel::GetHeight() { return m_metrics->GetScreenHeight(); }
 
 void GOGUIPanel::SetInitialOpenWindow(bool open) { m_InitialOpenWindow = open; }
+
+void GOGUIPanel::NotifyControlChanged(GOGUIControl *control) {
+  if (p_listener)
+    p_listener->OnControlChanged(*this, *control);
+}
 
 void GOGUIPanel::AddEvent(GOGUIControl *control) {
   if (m_view)
@@ -860,4 +867,35 @@ void GOGUIPanel::HandleMouseScroll(int x, int y, int amount) {
 
 const wxImage *GOGUIPanel::GetWoodImage(unsigned woodImageNumber) const {
   return m_OrganController->GetImageCache().GetWoodImage(woodImageNumber);
+}
+
+void GOGUIPanel::WriteScene(GOGUISceneWriter &writer) {
+  writer.Write(wxT("name"), m_Name);
+  writer.Write(wxT("groupName"), m_GroupName);
+  writer.Write(wxT("width"), GetWidth());
+  writer.Write(wxT("height"), GetHeight());
+  writer.Write(wxT("isOpenAtStart"), m_InitialOpenWindow);
+  writer.BeginArray(wxT("elements"));
+  for (unsigned nControls = m_controls.size(), controlI = 0;
+       controlI < nControls;
+       controlI++) {
+    writer.BeginObject();
+    WriteElementScene(writer, controlI);
+    writer.EndObject();
+  }
+  writer.EndArray();
+}
+
+int GOGUIPanel::FindControlIndex(const GOGUIControl *control) const {
+  for (unsigned nControls = m_controls.size(), controlI = 0;
+       controlI < nControls;
+       controlI++)
+    if (m_controls[controlI] == control)
+      return controlI;
+  return -1;
+}
+
+void GOGUIPanel::WriteElementScene(GOGUISceneWriter &writer, unsigned index) {
+  writer.Write(wxT("index"), index);
+  m_controls[index]->WriteScene(writer);
 }

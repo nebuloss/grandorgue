@@ -11,6 +11,7 @@
 
 #include "GOGUIDisplayMetrics.h"
 #include "GOGUIPanel.h"
+#include "GOGUISceneWriter.h"
 #include "config/GOConfigReader.h"
 
 GOGUIImage::GOGUIImage(GOGUIPanel *panel)
@@ -88,4 +89,15 @@ void GOGUIImage::PrepareDraw(double scale, GOBitmap *background) {
 void GOGUIImage::Draw(GODC &dc) {
   dc.DrawBitmap(m_Bitmap, m_BoundingRect);
   GOGUIControl::Draw(dc);
+}
+
+void GOGUIImage::WriteScene(GOGUISceneWriter &writer) {
+  WriteSceneHeader(writer, wxT("image"));
+  writer.BeginArray(wxT("tiles"));
+  writer.BeginObject();
+  writer.WriteRect(wxT("rect"), m_BoundingRect);
+  writer.WritePoint(wxT("tileOffset"), m_TileOffsetX, m_TileOffsetY);
+  writer.WriteImage(wxT("image"), m_Bitmap);
+  writer.EndObject();
+  writer.EndArray();
 }

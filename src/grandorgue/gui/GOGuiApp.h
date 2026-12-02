@@ -64,12 +64,15 @@ protected:
   std::string m_InstanceName;
   std::string m_ConfigFilePath;
   bool m_IsGuiOnly = false;
+  wxString m_SceneDumpDir;
+  int m_ExitCode = 0;
 
 public:
   ~GOGuiApp();
 
   bool IsToRestartAfterExit() const { return m_IsToRestartAfterExit; }
   void SetToRestartAfterExit() { m_IsToRestartAfterExit = true; }
+  void SetExitCode(int exitCode) { m_ExitCode = exitCode; }
 };
 
 DECLARE_APP(GOGuiApp)

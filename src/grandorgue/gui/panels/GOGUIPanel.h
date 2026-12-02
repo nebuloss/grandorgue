@@ -27,12 +27,28 @@ class GOGUILayoutEngine;
 class GOGUIMouseState;
 class GOGUIPanelView;
 class GOGUIPanelWidget;
+class GOGUISceneWriter;
 class GOOrganController;
 
 #define GOBitmapPrefix "../GO:"
 
+class GOGUIPanel;
+
+/**
+ * Told about every change of the engine object shown by an element of a
+ * panel, from whatever thread made the change. For applications that draw
+ * the panel themselves instead of through a GOGUIPanelView.
+ */
+class GOGUIPanelListener {
+public:
+  virtual ~GOGUIPanelListener() = default;
+  virtual void OnControlChanged(GOGUIPanel &panel, GOGUIControl &control) = 0;
+};
+
 class GOGUIPanel : public GOSizeKeeper {
 private:
+  GOGUIPanelListener *p_listener;
+
   void BasicLoad(
     GOConfigReader &cfg, const wxString &group, bool isOpenByDefault);
   void LoadButton(
@@ -93,8 +109,16 @@ public:
   // gets the current size info of the window
   virtual void CaptureSizeInfo(const wxTopLevelWindow &win) override;
 
+  void SetListener(GOGUIPanelListener *pListener) { p_listener = pListener; }
+  void NotifyControlChanged(GOGUIControl *control);
   void AddEvent(GOGUIControl *control);
   void AddControl(GOGUIControl *control);
+  unsigned GetControlCount() const { return m_controls.size(); }
+  GOGUIControl *GetControl(unsigned index) { return m_controls[index]; }
+  /**
+   * @return the index of the element in the drawing order, or -1
+   */
+  int FindControlIndex(const GOGUIControl *control) const;
   GOGUIDisplayMetrics *GetDisplayMetrics();
   GOGUILayoutEngine *GetLayoutEngine();
   void PrepareDraw(double scale, GOBitmap *background);
@@ -113,6 +137,18 @@ public:
   bool IsKeyboardInputUsed() const;
 
   void SetInitialOpenWindow(bool open);
+
+  /**
+   * Writes the fields of this panel and all its elements, in drawing order,
+   * into the current object of the writer
+   */
+  void WriteScene(GOGUISceneWriter &writer);
+
+  /**
+   * Writes one element (with its index) into the current object of the
+   * writer, as WriteScene does in its elements array
+   */
+  void WriteElementScene(GOGUISceneWriter &writer, unsigned index);
 };
 
 #endif

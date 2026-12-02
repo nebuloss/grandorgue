@@ -17,6 +17,7 @@
 #include "GOGUIDisplayMetrics.h"
 #include "GOGUILayoutEngine.h"
 #include "GOGUIPanel.h"
+#include "GOGUISceneWriter.h"
 #include "GOOrganController.h"
 
 GOGUILabel::GOGUILabel(GOGUIPanel *panel, GOLabelControl *label)
@@ -330,4 +331,22 @@ void GOGUILabel::Draw(GODC &dc) {
 bool GOGUILabel::HandleMousePress(
   int x, int y, bool right, GOGUIMouseState &state) {
   return m_BoundingRect.Contains(x, y) && m_Label && HandleMidiConfig(right);
+}
+
+void GOGUILabel::WriteScene(GOGUISceneWriter &writer) {
+  WriteSceneHeader(writer, wxT("label"));
+  WriteSceneControl(writer);
+  writer.WritePoint(wxT("tileOffset"), m_TileOffsetX, m_TileOffsetY);
+  if (m_PBackgroundBitmap)
+    writer.WriteImage(wxT("image"), *m_PBackgroundBitmap);
+  else
+    writer.WriteNull(wxT("image"));
+  writer.WriteText(
+    wxT("text"),
+    m_Label ? m_Label->GetContent() : m_Text,
+    m_TextRect,
+    m_TextColor,
+    m_Font,
+    m_TextWidth,
+    false);
 }

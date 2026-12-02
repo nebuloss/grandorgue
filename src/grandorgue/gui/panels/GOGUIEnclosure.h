@@ -47,6 +47,8 @@ public:
   void Draw(GODC &dc);
   bool HandleMousePress(int x, int y, bool right, GOGUIMouseState &state);
   bool HandleMouseScroll(int x, int y, int amount);
+
+  void WriteScene(GOGUISceneWriter &writer) override;
 };
 
 #endif

@@ -18,6 +18,7 @@
 #include "GOGUILayoutEngine.h"
 #include "GOGUIMouseState.h"
 #include "GOGUIPanel.h"
+#include "GOGUISceneWriter.h"
 
 GOGUIButton::GOGUIButton(
   GOGUIPanel *panel, GOButtonControl *control, bool is_piston)
@@ -418,4 +419,24 @@ void GOGUIButton::Draw(GODC &dc) {
     dc.DrawText(m_Text, m_TextRect, m_TextColor, m_Font, m_TextWidth);
 
   GOGUIControl::Draw(dc);
+}
+
+void GOGUIButton::WriteScene(GOGUISceneWriter &writer) {
+  WriteSceneHeader(writer, wxT("button"));
+  WriteSceneControl(writer);
+  writer.Write(wxT("isPiston"), m_IsPiston);
+  writer.WritePoint(wxT("tileOffset"), m_TileOffsetX, m_TileOffsetY);
+  writer.BeginObject(wxT("images"));
+  writer.WriteImage(wxT("on"), m_OnBitmap);
+  writer.WriteImage(wxT("off"), m_OffBitmap);
+  writer.EndObject();
+  writer.WriteRect(wxT("mouseRect"), m_MouseRect);
+  writer.Write(wxT("mouseRadius"), m_Radius);
+  writer.BeginObject(wxT("state"));
+  writer.Write(wxT("isEngaged"), m_ButtonControl->IsEngaged());
+  writer.Write(wxT("isDisplayInverted"), m_ButtonControl->DisplayInverted());
+  writer.Write(wxT("isReadOnly"), m_ButtonControl->IsReadOnly());
+  writer.EndObject();
+  writer.WriteText(
+    wxT("text"), m_Text, m_TextRect, m_TextColor, m_Font, m_TextWidth, false);
 }

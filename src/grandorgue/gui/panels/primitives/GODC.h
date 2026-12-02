@@ -8,6 +8,7 @@
 #ifndef GODC_H
 #define GODC_H
 
+#include <wx/gdicmn.h>
 #include <wx/string.h>
 
 class GOBitmap;
@@ -37,6 +38,23 @@ public:
     bool top = false);
 
   wxRect ScaleRect(const wxRect &rect);
+
+  /**
+   * Breaks the text into lines the way DrawText does
+   * @param text the text to break
+   * @param font the font the text is drawn with (scaled like DrawText does)
+   * @param textWidth the break width in unscaled panel pixels
+   * @return the text with a '\n' between the lines
+   */
+  wxString GetWrappedText(
+    const wxString &text, GOFont &font, unsigned textWidth);
+
+  /**
+   * Measures one line of text with the font of the last GetWrappedText call
+   * @param text the line
+   * @return its extent in scaled pixels
+   */
+  wxSize GetLineExtent(const wxString &text);
 };
 
 #endif

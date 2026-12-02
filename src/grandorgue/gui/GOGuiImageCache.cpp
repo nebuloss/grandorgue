@@ -297,3 +297,16 @@ const wxImage *GOGuiImageCache::LoadImage(
   }
   return pImage;
 }
+
+bool GOGuiImageCache::FindImageNames(
+  const wxImage *pImage, wxString &outFilename, wxString &outMaskname) const {
+  bool isFound = false;
+
+  for (unsigned n = m_images.size(), i = 0; i < n && !isFound; i++)
+    if (m_images[i] == pImage) {
+      outFilename = m_filenames[i];
+      outMaskname = m_masknames[i];
+      isFound = true;
+    }
+  return isFound;
+}

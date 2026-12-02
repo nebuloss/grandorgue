@@ -8,6 +8,7 @@
 #include "GOGUIControl.h"
 
 #include "GOGUIPanel.h"
+#include "GOGUISceneWriter.h"
 #include "GOOrganController.h"
 #include "config/GOConfigReader.h"
 
@@ -38,11 +39,13 @@ void GOGUIControl::Layout() {}
 void GOGUIControl::Save(GOConfigWriter &cfg) {}
 
 void GOGUIControl::ControlChanged(GOControl *control) {
-  if (control == p_control)
+  if (control == p_control) {
+    m_panel->NotifyControlChanged(this);
     if (!m_DrawPending) {
       m_DrawPending = true;
       m_panel->AddEvent(this);
     }
+  }
 }
 
 void GOGUIControl::PrepareDraw(double scale, GOBitmap *background) {}
@@ -57,3 +60,14 @@ bool GOGUIControl::HandleMousePress(
 bool GOGUIControl::HandleMouseScroll(int x, int y, int amount) { return false; }
 
 const wxRect &GOGUIControl::GetBoundingRect() { return m_BoundingRect; }
+
+void GOGUIControl::WriteSceneHeader(
+  GOGUISceneWriter &writer, const wxString &kind) {
+  writer.Write(wxT("kind"), kind);
+  writer.Write(wxT("group"), m_group);
+  writer.WriteRect(wxT("rect"), m_BoundingRect);
+}
+
+void GOGUIControl::WriteScene(GOGUISceneWriter &writer) {
+  WriteSceneHeader(writer, wxT("control"));
+}

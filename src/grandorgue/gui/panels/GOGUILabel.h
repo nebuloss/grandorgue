@@ -69,6 +69,8 @@ public:
     int x, int y, bool right, GOGUIMouseState &state) override;
   void PrepareDraw(double scale, GOBitmap *background) override;
   void Draw(GODC &dc) override;
+
+  void WriteScene(GOGUISceneWriter &writer) override;
 };
 
 #endif

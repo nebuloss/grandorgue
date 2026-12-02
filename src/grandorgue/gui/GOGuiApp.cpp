@@ -60,6 +60,7 @@ static const char *const SWITCH_GUI = "g";
 static const char *const SWITCH_HELP = "h";
 static const char *const OPTION_INSTANCE = "i";
 static const char *const OPTION_CONFIG_FILE = "c";
+static const char *const OPTION_DUMP_SCENE = "dump-scene";
 
 static const wxCmdLineEntryDesc cmd_line_desc[] = {
   {wxCMD_LINE_SWITCH,
@@ -84,6 +85,14 @@ static const wxCmdLineEntryDesc cmd_line_desc[] = {
    OPTION_CONFIG_FILE,
    "config",
    wxTRANSLATE("specify GrandOrgue config file name"),
+   wxCMD_LINE_VAL_STRING,
+   wxCMD_LINE_PARAM_OPTIONAL},
+  {wxCMD_LINE_OPTION,
+   NULL,
+   OPTION_DUMP_SCENE,
+   wxTRANSLATE(
+     "write the panels of the loaded organ as a scene into this directory, "
+     "then exit"),
    wxCMD_LINE_VAL_STRING,
    wxCMD_LINE_PARAM_OPTIONAL},
   {wxCMD_LINE_SWITCH,
@@ -124,6 +133,8 @@ bool GOGuiApp::OnCmdLineParsed(wxCmdLineParser &parser) {
   }
   if (res && parser.Found(OPTION_CONFIG_FILE, &str))
     m_ConfigFilePath = str.ToStdString();
+  if (res && parser.Found(OPTION_DUMP_SCENE, &str))
+    m_SceneDumpDir = str;
   if (res)
     for (unsigned i = 0; i < parser.GetParamCount(); i++)
       m_FileName = parser.GetParam(i);
@@ -191,7 +202,7 @@ bool GOGuiApp::OnInit() {
   // mp_TemporaryLog), which wxWidgets won't delete because it's no longer
   // active. Delete it explicitly now that we are done with it.
   delete wxLog::SetActiveTarget(mp_log.get());
-  p_AppWindow->Init(m_FileName, m_IsGuiOnly);
+  p_AppWindow->Init(m_FileName, m_IsGuiOnly, m_SceneDumpDir);
 
   return true;
 }
@@ -203,7 +214,11 @@ void GOGuiApp::MacOpenFile(const wxString &filename) {
 }
 #endif
 
-int GOGuiApp::OnRun() { return wxApp::OnRun(); }
+int GOGuiApp::OnRun() {
+  const int rc = wxApp::OnRun();
+
+  return m_ExitCode ? m_ExitCode : rc;
+}
 
 int GOGuiApp::OnExit() {
   wxLog::FlushActive();

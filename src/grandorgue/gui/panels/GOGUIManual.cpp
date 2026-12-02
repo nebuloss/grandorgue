@@ -18,6 +18,7 @@
 #include "GOGUILayoutEngine.h"
 #include "GOGUIMouseState.h"
 #include "GOGUIPanel.h"
+#include "GOGUISceneWriter.h"
 
 GOGUIManual::GOGUIManual(
   GOGUIPanel *panel, GOManual *manual, unsigned manual_number)
@@ -498,4 +499,25 @@ bool GOGUIManual::HandleMousePress(
     }
     return false;
   }
+}
+
+void GOGUIManual::WriteScene(GOGUISceneWriter &writer) {
+  WriteSceneHeader(writer, wxT("manual"));
+  WriteSceneControl(writer);
+  writer.Write(wxT("manualNumber"), m_ManualNumber);
+  writer.BeginArray(wxT("keys"));
+  for (const KeyInfo &key : m_Keys) {
+    writer.BeginObject();
+    writer.Write(wxT("midiNumber"), key.MidiNumber);
+    writer.Write(wxT("isSharp"), key.IsSharp);
+    writer.WriteRect(wxT("rect"), key.Rect);
+    writer.WriteRect(wxT("mouseRect"), key.MouseRect);
+    writer.BeginObject(wxT("images"));
+    writer.WriteImage(wxT("on"), key.OnBitmap);
+    writer.WriteImage(wxT("off"), key.OffBitmap);
+    writer.EndObject();
+    writer.Write(wxT("isDown"), m_manual->IsKeyDown(key.MidiNumber));
+    writer.EndObject();
+  }
+  writer.EndArray();
 }

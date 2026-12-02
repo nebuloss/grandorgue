@@ -20,6 +20,7 @@ class GOGUIDisplayMetrics;
 class GOGUILayoutEngine;
 class GOGUIMouseState;
 class GOGUIPanel;
+class GOGUISceneWriter;
 class GOBitmap;
 class GOConfigReader;
 class GOControl;
@@ -40,6 +41,12 @@ protected:
 
   void ControlChanged(GOControl *control) override;
 
+  /**
+   * Writes the fields every scene element has: its kind, its ODF group and
+   * its bounding rect
+   */
+  void WriteSceneHeader(GOGUISceneWriter &writer, const wxString &kind);
+
 public:
   GOGUIControl(GOGUIPanel *panel, GOControl *pControl);
   virtual ~GOGUIControl();
@@ -59,6 +66,12 @@ public:
   virtual bool HandleMousePress(
     int x, int y, bool right, GOGUIMouseState &state);
   virtual bool HandleMouseScroll(int x, int y, int amount);
+
+  /**
+   * Writes this element of a panel scene (see GOGUISceneWriter). Called
+   * after Layout(), so all rects are in panel coordinates
+   */
+  virtual void WriteScene(GOGUISceneWriter &writer);
 };
 
 #endif

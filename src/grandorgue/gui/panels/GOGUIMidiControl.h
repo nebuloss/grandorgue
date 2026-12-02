@@ -10,6 +10,7 @@
 
 #include "GOGUIControl.h"
 
+class GOGUISceneWriter;
 class GOMidiPlayingObject;
 
 /**
@@ -30,6 +31,13 @@ public:
    * @return the value of isRightClick
    */
   bool HandleMidiConfig(bool isRightClick);
+
+  GOMidiPlayingObject *GetMidiObject() const { return p_MidiObject; }
+
+  /**
+   * Writes the engine object of this control into a scene element
+   */
+  void WriteSceneControl(GOGUISceneWriter &writer);
 };
 
 #endif /* GOGUIMIDICONTROL_H */

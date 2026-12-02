@@ -94,3 +94,16 @@ void GODC::DrawText(
     ScaleRect(rect),
     (align_top ? 0 : wxALIGN_CENTER_VERTICAL) | wxALIGN_CENTER_HORIZONTAL);
 }
+
+wxString GODC::GetWrappedText(
+  const wxString &text, GOFont &font, unsigned textWidth) {
+  m_DC->SetFont(font.GetFont(m_Scale * m_FontScale));
+  return WrapText(text, m_Scale * textWidth);
+}
+
+wxSize GODC::GetLineExtent(const wxString &text) {
+  wxCoord cx, cy;
+
+  m_DC->GetTextExtent(text.IsEmpty() ? wxString(wxT("W")) : text, &cx, &cy);
+  return wxSize(text.IsEmpty() ? 0 : cx, cy);
+}

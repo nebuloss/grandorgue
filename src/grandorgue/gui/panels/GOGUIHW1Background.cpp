@@ -12,6 +12,7 @@
 #include "GOGUIDisplayMetrics.h"
 #include "GOGUILayoutEngine.h"
 #include "GOGUIPanel.h"
+#include "GOGUISceneWriter.h"
 
 GOGUIHW1Background::GOGUIHW1Background(GOGUIPanel *panel)
   : GOGUIControl(panel, NULL), m_Images() {}
@@ -109,4 +110,17 @@ void GOGUIHW1Background::Draw(GODC &dc) {
   for (unsigned i = 0; i < m_Images.size(); i++)
     dc.DrawBitmap(m_Images[i].bmp, m_Images[i].rect);
   GOGUIControl::Draw(dc);
+}
+
+void GOGUIHW1Background::WriteScene(GOGUISceneWriter &writer) {
+  WriteSceneHeader(writer, wxT("background"));
+  writer.BeginArray(wxT("tiles"));
+  for (const GOBackgroundImage &image : m_Images) {
+    writer.BeginObject();
+    writer.WriteRect(wxT("rect"), image.rect);
+    writer.WritePoint(wxT("tileOffset"), 0, 0);
+    writer.WriteImage(wxT("image"), image.bmp);
+    writer.EndObject();
+  }
+  writer.EndArray();
 }

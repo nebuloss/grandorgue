@@ -38,6 +38,8 @@ public:
 
   void PrepareDraw(double scale, GOBitmap *background);
   void Draw(GODC &dc);
+
+  void WriteScene(GOGUISceneWriter &writer) override;
 };
 
 #endif

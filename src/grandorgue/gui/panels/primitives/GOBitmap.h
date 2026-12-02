@@ -34,6 +34,7 @@ private:
 
 public:
   void SetSourceImage(const wxImage *pSourceImg) { p_SourceImage = pSourceImg; }
+  const wxImage *GetSourceImage() const { return p_SourceImage; }
 
   unsigned GetSourceWidth() const;
   unsigned GetSourceHeight() const;

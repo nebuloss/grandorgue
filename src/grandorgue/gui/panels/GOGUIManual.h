@@ -45,6 +45,8 @@ public:
   void PrepareDraw(double scale, GOBitmap *background);
   void Draw(GODC &dc);
   bool HandleMousePress(int x, int y, bool right, GOGUIMouseState &state);
+
+  void WriteScene(GOGUISceneWriter &writer) override;
 };
 
 #endif
