@@ -52,6 +52,7 @@
 #include "midi/events/GOMidiEvent.h"
 #include "midi/ports/GOMidiPort.h"
 #include "midi/ports/GOMidiRtPortFactory.h"
+#include "model/GOCacheObject.h"
 #include "model/GOManual.h"
 #include "modification/GOModificationListener.h"
 #include "sound/GOSoundCloseListener.h"
@@ -62,6 +63,7 @@
 #include "threading/GOMutexLocker.h"
 
 #include "GOEvent.h"
+#include "GOMemoryPool.h"
 #include "GOOrgan.h"
 #include "GOOrganController.h"
 #include "GOStdPath.h"
@@ -347,6 +349,9 @@ private:
         msgEvent.getText()
         == _("Load aborted by the user - only parts of the organ are loaded."))
         return true;
+      // out of memory: the load fails with its own message
+      if (msgEvent.getText().StartsWith(_("Out of memory - only parts")))
+        return true;
       AddMessage(
         (msgEvent.getStyle() & wxICON_ERROR) ? "error" : "info",
         to_utf8(msgEvent.getTitle()),
@@ -504,6 +509,17 @@ private:
         false);
       mp_config->SetMidiPortsConfig(midiPorts);
       GOStdPath::InitLocaleDir();
+      // as GOAppWindow does on start: the packages in the resource and
+      // user package folders join the organ list (an organ package dropped
+      // into "Organ packages" shows up)
+      {
+        GOArchiveManager manager(*mp_config, mp_config->OrganCachePath());
+
+        manager.RegisterPackageDirectory(mp_config->GetPackageDirectory());
+        manager.RegisterPackageDirectory(mp_config->OrganPackagePath());
+        mp_config->AddOrgansFromArchives();
+        mp_config->RemoveInvalidTmpOrgans();
+      }
       mp_sound = std::make_unique<GOSoundSystem>(*mp_config);
       mp_sound->SetCloseListener(this);
       m_MidiListener.Register(&mp_sound->GetMidi());
@@ -639,13 +655,47 @@ public:
   std::string Organs() {
     const ptr_vector<GOOrgan> &organs = mp_config->GetOrganList();
     std::string res = "[";
+    // the same organ registered twice (one package in two folders: the
+    // system's and ours) is listed once: the usable entry used last
+    std::map<std::string, unsigned> best;
 
     for (unsigned n = organs.size(), i = 0; i < n; i++) {
       const GOOrgan &organ = *organs[i];
-      const bool isLoaded = p_organ
-        && p_organ->GetOrganInfo().GetOrganHash() == organ.GetOrganHash();
+      const std::string key
+        = to_utf8(organ.GetArchiveID() + wxT("|") + organ.GetODFPath());
+      auto found = best.find(key);
 
-      res += i ? ",\n" : "\n";
+      if (found == best.end())
+        best[key] = i;
+      else {
+        const GOOrgan &other = *organs[found->second];
+        const bool isUsable = organ.IsUsable(*mp_config),
+                   isOtherUsable = other.IsUsable(*mp_config);
+
+        if (
+          (isUsable && !isOtherUsable)
+          || (isUsable == isOtherUsable && organ.GetLastUse() > other.GetLastUse()))
+          found->second = i;
+      }
+    }
+
+    bool isFirst = true;
+
+    for (unsigned n = organs.size(), i = 0; i < n; i++) {
+      const GOOrgan &organ = *organs[i];
+      const std::string key
+        = to_utf8(organ.GetArchiveID() + wxT("|") + organ.GetODFPath());
+
+      if (best[key] != i)
+        continue;
+      const bool isLoaded = p_organ
+        && to_utf8(
+             p_organ->GetOrganInfo().GetArchiveID() + wxT("|")
+             + p_organ->GetOrganInfo().GetODFPath())
+          == key;
+
+      res += isFirst ? "\n" : ",\n";
+      isFirst = false;
       res += "{\"index\": " + std::to_string(i)
         + ", \"churchName\": " + json_quote(to_utf8(organ.GetChurchName()))
         + ", \"organBuilder\": " + json_quote(to_utf8(organ.GetOrganBuilder()))
@@ -678,7 +728,17 @@ public:
 
   bool LoadOrgan(const GOOrgan &organ, bool withSound, std::string &error) {
     GOOrganController *pOrgan = new GOOrganController(*mp_config, true);
+    // a budget of the memory free now, less a reserve for the rest of the
+    // system: past it GrandOrgue's pool refuses and loading stops cleanly,
+    // instead of the kernel killing the console (GrandOrgue's default is
+    // all the RAM less 200 MB)
+    // (GrandOrgue's own MemoryLimit setting is not used: it is the RAM of
+    // the machine when its settings were first written, and a VM given
+    // more memory since would keep the old figure)
+    const size_t budget = MemoryBudget();
 
+    if (budget)
+      pOrgan->GetMemoryPool().SetMemoryLimit(budget);
     m_LoadProgress.Start();
 
     const wxString loadError
@@ -689,6 +749,19 @@ public:
     if (m_LoadProgress.IsCancelled() && loadError.IsEmpty()) {
       delete pOrgan;
       error = "Loading cancelled";
+      return false;
+    }
+    // out of memory, GrandOrgue keeps what it loaded: an organ with pipes
+    // missing, which is not one to play
+    if (
+      loadError.IsEmpty() && withSound && !IsComplete(*pOrgan)
+      && IsOverBudget(pOrgan->GetMemoryPool())) {
+      const size_t limit = pOrgan->GetMemoryPool().GetMemoryLimit();
+
+      delete pOrgan;
+      error = "Not enough memory for this organ (" + FormatGB(limit)
+        + " could be used): load it at 16-bit, with compression on, "
+          "or give the console more memory";
       return false;
     }
 
@@ -722,6 +795,53 @@ public:
     if (!withSound || !mp_sound->IsOpen())
       mp_sound->GetMidi().Open();
     StartOrganIfReady();
+    return true;
+  }
+
+  // the memory a load may use: what the system can give now, less a
+  // reserve (512 MB and a tenth), or 0 when unknown
+  static size_t MemoryBudget() {
+    // a fixed budget, for tests
+    if (const char *mb = getenv("GO_ENGINE_MEMORY_MB"))
+      return (size_t)strtoull(mb, nullptr, 10) << 20;
+
+    FILE *f = fopen("/proc/meminfo", "r");
+    unsigned long long kb = 0;
+    char line[256];
+
+    if (!f)
+      return 0;
+    while (fgets(line, sizeof(line), f))
+      if (sscanf(line, "MemAvailable: %llu kB", &kb) == 1)
+        break;
+    fclose(f);
+
+    const unsigned long long bytes = kb * 1024, reserve = 512ull << 20;
+
+    if (bytes <= reserve)
+      return 1;
+    return (size_t)((bytes - reserve) * 9 / 10);
+  }
+
+  static std::string FormatGB(size_t bytes) {
+    char buf[32];
+
+    snprintf(buf, sizeof(buf), "%.1f GB", bytes / (1024.0 * 1024 * 1024));
+    return buf;
+  }
+
+  // the pool reached its limit (GOMemoryPool::Alloc then refuses)
+  static bool IsOverBudget(GOMemoryPool &pool) {
+    const size_t limit = pool.GetMemoryLimit();
+
+    return limit && pool.GetAllocSize() + pool.GetMappedSize() >= limit;
+  }
+
+  // every pipe and noise loaded (not after running out of memory)
+  static bool IsComplete(GOOrganController &organ) {
+    for (GOCacheObject *pObj : organ.GetCacheObjects())
+      if (!pObj->IsReady())
+        return false;
     return true;
   }
 
@@ -860,6 +980,9 @@ public:
     }
     res += ", \"transpose\": " + std::to_string(mp_config->Transpose());
     res += ", \"polyphony\": " + std::to_string(mp_config->PolyphonyLimit());
+    res += ", \"bitsPerSample\": " + std::to_string(mp_config->BitsPerSample());
+    res += ", \"losslessCompression\": "
+      + std::string(mp_config->LosslessCompression() ? "true" : "false");
     res += ", \"temperaments\": [";
     for (unsigned n = temperaments.GetTemperamentCount(), i = 0; i < n; i++) {
       const GOTemperament &t = temperaments.GetTemperament(i);
@@ -1101,6 +1224,18 @@ public:
       mp_config->PolyphonyLimit(number);
       if (p_organ)
         p_organ->SetHardPolyphony(number);
+      mp_config->Flush();
+    } else if (name == "bitsPerSample") {
+      // the next load: samples are kept at this depth in memory
+      if (number < 8 || number > 24 || number % 4) {
+        error = "bitsPerSample: 8, 12, 16, 20 or 24";
+        return false;
+      }
+      mp_config->BitsPerSample(number);
+      mp_config->Flush();
+    } else if (name == "losslessCompression") {
+      // the next load: samples compressed in memory (about half)
+      mp_config->LosslessCompression(number != 0);
       mp_config->Flush();
     } else if (name == "audioDevice") {
       const std::vector<GOSoundDevInfo> &devices = AudioDevices(false);

@@ -103,13 +103,14 @@ GO_ENGINE_API int go_engine_save(go_engine *engine, char **error);
  *   max), temperament (name), setterPosition, isModified (with an organ
  *   loaded: isLoaded), transpose, polyphony, temperaments [{name, title,
  *   group}], withSound, isAudioOpen, isPlaying, audioError, sampleRate,
- *   samplesPerBuffer, audioDevice (index in audioDevices, -1 for the
- *   default), audioDevices [{index, name, fullName, port, api, channels,
- *   isDefault}], midiInputs [{name (logical, with " usb-<port path>" for
- *   USB devices), physicalName, isEnabled, isActive}] (probed each time),
- *   manuals [{index, name, firstKey, keys, keyboards [{device, channel (1 to
- *   16, -1: any)}]}], learningManual (-1: none). The device list is probed
- *   once; refresh_devices probes it again (a device was plugged in). MIDI is
+ *   samplesPerBuffer, bitsPerSample, losslessCompression, audioDevice
+ *   (index in audioDevices, -1 for the default), audioDevices [{index,
+ *   name, fullName, port, api, channels, isDefault}], midiInputs [{name
+ *   (logical, with " usb-<port path>" for USB devices), physicalName,
+ *   isEnabled, isActive}] (probed each time), manuals [{index, name,
+ *   firstKey, keys, keyboards [{device, channel (1 to 16, -1: any)}]}],
+ *   learningManual (-1: none). The device list is probed once;
+ *   refresh_devices probes it again (a device was plugged in). MIDI is
  *   read through ALSA only: JACK MIDI is turned off, as a JACK server
  *   bridges the ALSA ports and every note would come twice.
  */
@@ -120,6 +121,8 @@ GO_ENGINE_API char *go_engine_settings(go_engine *engine, int refresh_devices);
  * temperament, setterPosition, transpose, polyphony, audioDevice (-1: the
  * default), sampleRate, samplesPerBuffer (these three reopen the audio),
  * audioPanic (reopens the audio), meters (1: send meter events, 0: stop),
+ * bitsPerSample (8 to 24 by 4) and losslessCompression (1 or 0): how the
+ * samples are kept in memory, from the next load,
  * learnKeyboard (a manual index: the next key played assigns its device and
  * channel to that manual, and no other; -1: stop waiting), clearKeyboards (a
  * manual index: remove its keyboards), generalCancel (any value: every
