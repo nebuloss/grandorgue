@@ -191,14 +191,10 @@ void GOSoundSystem::FillDeviceNamePattern(
 }
 
 void GOSoundSystem::ResetMeters() {
-  wxWindow *const topWindow = wxTheApp ? wxTheApp->GetTopWindow() : nullptr;
+  wxCommandEvent event(wxEVT_METERS, 0);
 
-  if (topWindow) {
-    wxCommandEvent event(wxEVT_METERS, 0);
-
-    event.SetInt(0x1);
-    topWindow->GetEventHandler()->AddPendingEvent(event);
-  }
+  event.SetInt(0x1);
+  GOPostAppEvent(event);
 }
 
 void GOSoundSystem::UpdateMeter() {
@@ -208,8 +204,7 @@ void GOSoundSystem::UpdateMeter() {
   {
     wxCommandEvent event(wxEVT_METERS, 0);
     event.SetInt(0x0);
-    if (wxTheApp->GetTopWindow())
-      wxTheApp->GetTopWindow()->GetEventHandler()->AddPendingEvent(event);
+    GOPostAppEvent(event);
     meter_counter = 0;
   }
 }

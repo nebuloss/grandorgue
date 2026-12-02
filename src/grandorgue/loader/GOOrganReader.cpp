@@ -9,7 +9,6 @@
 
 #include <wx/filename.h>
 #include <wx/log.h>
-#include <wx/msgdlg.h>
 
 #include "archive/GOArchive.h"
 #include "config/GOConfig.h"
@@ -17,6 +16,7 @@
 #include "files/GOOpenedFile.h"
 #include "files/GOStdFileName.h"
 
+#include "GOEvent.h"
 #include "GOFileStore.h"
 #include "GOLoaderFilename.h"
 #include "GOOrgan.h"
@@ -126,13 +126,11 @@ GOOrganReader::GOOrganReader(
     if (settingsOdfHash != wxEmptyString)
       if (settingsOdfHash != m_LoadedOrganInfo.odfHash) {
         if (
-          wxMessageBox(
+          GOAskYesNo(
             _("The .cmb file does not exactly match the current "
               "ODF. Importing it can cause various problems. "
               "Should it really be imported?"),
-            _("Import"),
-            wxYES_NO,
-            NULL)
+            _("Import"))
           == wxNO) {
           m_ConfigDB.ClearCMB();
         }
@@ -142,12 +140,10 @@ GOOrganReader::GOOrganReader(
 
     if (hasOldGoSettings)
       if (
-        wxMessageBox(
+        GOAskYesNo(
           _("The ODF contains GrandOrgue 0.2 styled saved "
             "settings. Should they be imported?"),
-          _("Import"),
-          wxYES_NO,
-          NULL)
+          _("Import"))
         == wxNO) {
         m_ConfigDB.ClearCMB();
       }

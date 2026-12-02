@@ -1179,11 +1179,7 @@ void GOSetter::ButtonStateChanged(int id, bool newState) {
     break;
   case ID_SETTER_SET: {
     m_state.isSetActive = newState;
-
-    wxWindow *const pTopWindow = wxTheApp ? wxTheApp->GetTopWindow() : nullptr;
-
-    if (pTopWindow)
-      pTopWindow->UpdateWindowUI();
+    GOUpdateAppUI();
     break;
   }
   case ID_SETTER_M1:
@@ -1436,11 +1432,11 @@ void GOSetter::ButtonStateChanged(int id, bool newState) {
   } break;
   case ID_SETTER_AUDIO_PANIC: {
     wxCommandEvent event(wxEVT_MENU, ID_AUDIO_PANIC);
-    wxTheApp->GetTopWindow()->GetEventHandler()->AddPendingEvent(event);
+    GOPostAppEvent(event);
   } break;
   case ID_SETTER_FILE_EXIT: {
     wxCommandEvent event(wxEVT_MENU, ID_FILE_EXIT);
-    wxTheApp->GetTopWindow()->GetEventHandler()->AddPendingEvent(event);
+    GOPostAppEvent(event);
   } break;
   }
 }
@@ -1452,7 +1448,7 @@ void GOSetter::PreparePlayback() {
   wxCommandEvent event(wxEVT_SETVALUE, ID_METER_FRAME_SPIN);
 
   event.SetInt(m_pos);
-  wxTheApp->GetTopWindow()->GetEventHandler()->AddPendingEvent(event);
+  GOPostAppEvent(event);
   m_CrescendoDisplay.SetContent(
     wxString::Format(wxT("%d"), m_crescendopos + 1));
   m_BankDisplay.SetContent(wxString::Format(wxT("%c"), m_bank + wxT('A')));
@@ -1594,7 +1590,7 @@ void GOSetter::SetPosition(int pos, bool push) {
   if (pos != old_pos) {
     wxCommandEvent event(wxEVT_SETVALUE, ID_METER_FRAME_SPIN);
     event.SetInt(m_pos);
-    wxTheApp->GetTopWindow()->GetEventHandler()->AddPendingEvent(event);
+    GOPostAppEvent(event);
   }
 }
 
@@ -1651,7 +1647,7 @@ void GOSetter::SetTranspose(int value) {
   if (m_OrganController->GetSettings().Transpose() != value) {
     wxCommandEvent event(wxEVT_SETVALUE, ID_METER_TRANSPOSE_SPIN);
     event.SetInt(value);
-    wxTheApp->GetTopWindow()->GetEventHandler()->AddPendingEvent(event);
+    GOPostAppEvent(event);
   }
   m_OrganController->GetSettings().Transpose(value);
   m_OrganController->AllNotesOff();

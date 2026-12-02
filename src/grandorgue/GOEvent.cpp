@@ -7,7 +7,11 @@
 
 #include "GOEvent.h"
 
+#include <atomic>
+
 #include <wx/app.h>
+#include <wx/intl.h>
+#include <wx/msgdlg.h>
 #include <wx/window.h>
 
 DEFINE_LOCAL_EVENT_TYPE(wxEVT_METERS)
@@ -59,14 +63,59 @@ const wxString &wxRenameFileEvent::getFilter() { return m_Filter; }
 
 IMPLEMENT_DYNAMIC_CLASS(wxRenameFileEvent, wxEvent)
 
+static std::atomic<wxEvtHandler *> p_AppEventHandler(nullptr);
+
+void GOSetAppEventHandler(wxEvtHandler *pHandler) {
+  p_AppEventHandler = pHandler;
+}
+
+bool GOPostAppEvent(wxEvent &event) {
+  wxEvtHandler *pHandler = p_AppEventHandler;
+
+  if (!pHandler) {
+    wxWindow *const pTopWindow = wxTheApp ? wxTheApp->GetTopWindow() : nullptr;
+
+    if (pTopWindow)
+      pHandler = pTopWindow->GetEventHandler();
+  }
+  if (pHandler)
+    pHandler->AddPendingEvent(event);
+  return pHandler;
+}
+
+void GOUpdateAppUI() {
+  if (!p_AppEventHandler) {
+    wxWindow *const pTopWindow = wxTheApp ? wxTheApp->GetTopWindow() : nullptr;
+
+    if (pTopWindow)
+      pTopWindow->UpdateWindowUI();
+  }
+}
+
+int GOAskYesNo(const wxString &text, const wxString &title, int defaultAnswer) {
+  int answer = defaultAnswer;
+
+  if (p_AppEventHandler)
+    GOMessageBox(
+      text + wxT("\n")
+        + (defaultAnswer == wxYES ? _("Answered: yes") : _("Answered: no")),
+      title,
+      wxOK);
+  else
+    answer = wxMessageBox(text, title, wxYES_NO, NULL);
+  return answer;
+}
+
 void GOMessageBox(
   const wxString &text, const wxString title, long style, wxWindow *parent) {
   wxMsgBoxEvent event(title, text, style);
-  wxTheApp->GetTopWindow()->GetEventHandler()->AddPendingEvent(event);
+
+  GOPostAppEvent(event);
 }
 
 void GOAskRenameFile(
   const wxString &file, const wxString directory, const wxString &filter) {
   wxRenameFileEvent event(file, directory, filter);
-  wxTheApp->GetTopWindow()->GetEventHandler()->AddPendingEvent(event);
+
+  GOPostAppEvent(event);
 }

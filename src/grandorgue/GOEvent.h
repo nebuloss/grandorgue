@@ -89,4 +89,32 @@ void GOMessageBox(
 void GOAskRenameFile(
   const wxString &file, const wxString directory, const wxString &filter);
 
+/**
+ * Where the engine sends its application events (message boxes, meters,
+ * menu commands, setter values...). By default they go to the top window of
+ * the wx GUI application. An application without windows (the engine
+ * library) sets its own handler before loading any organ: then nothing here
+ * touches wxApp::GetTopWindow() or opens a dialog.
+ */
+void GOSetAppEventHandler(wxEvtHandler *pHandler);
+
+/**
+ * Queues the event for the application. Safe from any thread.
+ * @return false when there is nobody to receive it
+ */
+bool GOPostAppEvent(wxEvent &event);
+
+/**
+ * Refreshes the menus and toolbars of the GUI application, if there is one
+ */
+void GOUpdateAppUI();
+
+/**
+ * Asks a yes/no question. Without a GUI application it answers defaultAnswer
+ * and reports the question as a message box event.
+ * @return wxYES or wxNO
+ */
+int GOAskYesNo(
+  const wxString &text, const wxString &title, int defaultAnswer = wxYES);
+
 #endif
