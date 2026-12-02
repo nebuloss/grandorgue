@@ -11,6 +11,10 @@
 #include <wx/intl.h>
 #include <wx/log.h>
 
+#ifndef _WIN32
+#include <unistd.h>
+#endif
+
 #include "GOBuffer.h"
 #include "GOCompress.h"
 
@@ -69,6 +73,12 @@ bool GOConfigFileWriter::Save(const wxString &fileName, bool isToCompress) {
     isOk = out.Write(buf.get(), buf.GetSize());
   if (isOk)
     isOk = out.Flush();
+#ifndef _WIN32
+  // on the disk before the caller renames it over the old file: a power
+  // cut then leaves the old file or the new one, never an empty one
+  if (isOk)
+    isOk = fsync(out.fd()) == 0;
+#endif
   if (isOk)
     isOk = out.Close();
   return isOk;
