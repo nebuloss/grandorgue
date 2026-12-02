@@ -10,10 +10,19 @@
 #include <wx/filename.h>
 #include <wx/stdpaths.h>
 
+static wxString baseDirOverride;
+
 wxString GOStdPath::GetBaseDir() {
+  if (!baseDirOverride.IsEmpty())
+    return baseDirOverride;
+
   wxFileName fn(wxStandardPaths::Get().GetExecutablePath());
   fn = fn.GetPath();
   return fn.GetPath();
+}
+
+void GOStdPath::SetBaseDir(const wxString &baseDir) {
+  baseDirOverride = baseDir;
 }
 
 void GOStdPath::InitLocaleDir() {

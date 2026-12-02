@@ -85,6 +85,7 @@ private:
   wxString m_Temperament;
 
   float m_CurrentPitch; // organ pitch
+  bool m_AreControlsStarted;
   bool m_OrganModified; // always m_IsOrganModified >= IsModelModified()
 
   wxString m_ChurchAddress;
@@ -207,6 +208,16 @@ public:
    * system, and tears down audio tasks.
    */
   void StopOrgan(GOSoundSystem &soundSystem);
+
+  /**
+   * Starts the organ's controls without sound: what StartOrgan() does to
+   * drawstops, combinations and the setter, so the console behaves the same
+   * when no audio device is open (an application without GUI windows).
+   * StartOrgan() must not be called before StopControls().
+   */
+  void StartControls();
+  void StopControls();
+  bool AreControlsStarted() const { return m_AreControlsStarted; }
   GOSoundOrganEngine &GetSoundEngine() { return m_SoundEngine; }
   void Update();
   void Reset();

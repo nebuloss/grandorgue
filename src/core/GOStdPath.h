@@ -13,7 +13,13 @@
 class GOStdPath {
 public:
   static void InitLocaleDir();
+  /**
+   * The installation prefix (with bin/, lib/ and share/ below it). By
+   * default the parent of the executable's directory; a library loaded by
+   * another program sets it from its own location.
+   */
   static wxString GetBaseDir();
+  static void SetBaseDir(const wxString &baseDir);
   static wxString GetResourceDir();
   static wxString GetConfigDir();
   static wxString GetDocumentDir();

@@ -135,6 +135,7 @@ gui/panels/GOGUIMasterPanel.cpp
 gui/panels/GOGUIMetronomePanel.cpp
 gui/panels/GOGUIPanel.cpp
 gui/panels/GOGUIPanelWidget.cpp
+gui/panels/GOGUISceneWriter.cpp
 gui/panels/GOGUIRecorderPanel.cpp
 gui/panels/GOGUISequencerPanel.cpp
 gui/size/GOSizeKeeper.cpp
@@ -287,4 +288,12 @@ endif()
 if (GO_USE_JACK)
    add_definitions(-DGO_USE_JACK)
    target_link_libraries(golib PkgConfig::JACK)
+endif ()
+
+if (GO_BUILD_ENGINE)
+  BUILD_LIBRARY(GrandOrgueEngine engine/GOEngine.cpp)
+  target_link_libraries(GrandOrgueEngine PRIVATE golib)
+  set_target_properties(GrandOrgueEngine PROPERTIES CXX_VISIBILITY_PRESET hidden)
+  # only the C API of engine/goengine.h is exported
+  target_link_options(GrandOrgueEngine PRIVATE "LINKER:--exclude-libs,ALL")
 endif ()

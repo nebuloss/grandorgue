@@ -94,6 +94,7 @@ GOOrganController::GOOrganController(GOConfig &config, bool isAppInitialized)
     m_timer(NULL),
     p_OnStateButton(nullptr),
     m_CurrentPitch(999999.0), // for enforcing updating the label first time
+    m_AreControlsStarted(false),
     m_OrganModified(false),
     m_midi(0),
     m_SampleSetId1(0),
@@ -841,6 +842,22 @@ void GOOrganController::StartOrgan(GOSoundSystem &soundSystem) {
     p_OnStateButton->PreparePlayback();
     p_OnStateButton->StartPlayback();
     p_OnStateButton->PrepareRecording();
+  }
+}
+
+void GOOrganController::StartControls() {
+  if (!m_AreControlsStarted) {
+    GOEventDistributor::PreparePlayback();
+    m_setter->UpdateModified(m_OrganModified);
+    GOEventDistributor::StartPlayback();
+    m_AreControlsStarted = true;
+  }
+}
+
+void GOOrganController::StopControls() {
+  if (m_AreControlsStarted) {
+    GOEventDistributor::AbortPlayback();
+    m_AreControlsStarted = false;
   }
 }
 

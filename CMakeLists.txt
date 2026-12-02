@@ -132,6 +132,11 @@ else ()
 endif ()
 option(GO_SEPARATE_LINUX_PACKAGES "Generate separate linux packages for resources and demo" OFF)
 option(USE_BUILD_SYSTEM_LIBDIR "Use build system (distro-specific) libdir (Linux only)" OFF)
+option(GO_BUILD_ENGINE "Build the engine library (GrandOrgueEngine) for applications drawing their own console (Linux only)" OFF)
+if (GO_BUILD_ENGINE)
+  # the static parts of GrandOrgue are linked into a shared library
+  set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+endif ()
 
 # only use options supported by the compiler
 include(CheckIncludeFileCXX)
