@@ -45,6 +45,19 @@ public:
     RtMidi::Api api, const wxString &deviceName, const wxString &fullName);
   wxString GetDefaultRegEx(
     RtMidi::Api api, const wxString &deviceName, const wxString &fullName);
+
+  /**
+   * @return the USB port path of the device behind an ALSA port ("4-1.1.2"),
+   *   or empty (another API, not a USB card)
+   */
+  wxString GetUsbPath(RtMidi::Api api, const wxString &deviceName);
+
+  /**
+   * @return the physical name of a port: the API and RtMidi's port name,
+   *   followed by " usb-<path>" for an ALSA port of a USB card
+   */
+  wxString GetFullName(
+    RtMidi::Api api, const wxString &apiName, const wxString &deviceName);
 };
 
 #endif /* GOMIDIRTPORTFACTORY_H */

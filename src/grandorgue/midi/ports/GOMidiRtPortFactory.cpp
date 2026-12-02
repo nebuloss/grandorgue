@@ -84,7 +84,6 @@ void GOMidiRtPortFactory::addMissingInDevices(
   GOMidiSystem *midi,
   const GOPortsConfig &portsConfig,
   ptr_vector<GOMidiPort> &ports) {
-  GOMidiPortFactory &portFactory(GOMidiPortFactory::getInstance());
 
   for (unsigned i = 0; i < apis.size(); i++)
     try {
@@ -116,7 +115,7 @@ void GOMidiRtPortFactory::addMissingInDevices(
               midi,
               api,
               deviceName,
-              portFactory.ComposeDeviceName(PORT_NAME, apiName, deviceName)));
+              GetFullName(api, apiName, deviceName)));
         }
       }
     } catch (RtMidiError &e) {
@@ -129,7 +128,6 @@ void GOMidiRtPortFactory::addMissingOutDevices(
   GOMidiSystem *midi,
   const GOPortsConfig &portsConfig,
   ptr_vector<GOMidiPort> &ports) {
-  GOMidiPortFactory &portFactory(GOMidiPortFactory::getInstance());
 
   for (unsigned i = 0; i < apis.size(); i++)
     try {
@@ -161,13 +159,85 @@ void GOMidiRtPortFactory::addMissingOutDevices(
               midi,
               api,
               deviceName,
-              portFactory.ComposeDeviceName(PORT_NAME, apiName, deviceName)));
+              GetFullName(api, apiName, deviceName)));
         }
       }
     } catch (RtMidiError &e) {
       wxString error = wxString::FromAscii(e.getMessage().c_str());
       wxLogError(_("RtMidi error: %s"), error.c_str());
     }
+}
+
+#ifdef __linux__
+#include <alsa/asoundlib.h>
+#include <climits>
+#include <cstdlib>
+#endif
+
+#ifdef __linux__
+/**
+ * The USB port path ("4-1.1.2.2") of the sound card behind an ALSA
+ * sequencer client, or empty when it is not a USB card. Identical devices
+ * (two keyboards of the same model) have the same client and port names and
+ * client numbers that follow the probe order; the port path tells them
+ * apart for as long as they stay plugged into the same sockets.
+ */
+static wxString alsa_usb_path(long client) {
+  snd_seq_t *seq = nullptr;
+  int card = -1;
+
+  if (snd_seq_open(&seq, "default", SND_SEQ_OPEN_OUTPUT, SND_SEQ_NONBLOCK) < 0)
+    return wxEmptyString;
+
+  snd_seq_client_info_t *info;
+
+  snd_seq_client_info_alloca(&info);
+  if (snd_seq_get_any_client_info(seq, client, info) >= 0)
+    card = snd_seq_client_info_get_card(info);
+  snd_seq_close(seq);
+  if (card < 0)
+    return wxEmptyString;
+
+  char resolved[PATH_MAX];
+  const std::string link
+    = "/sys/class/sound/card" + std::to_string(card) + "/device";
+
+  if (!realpath(link.c_str(), resolved))
+    return wxEmptyString;
+
+  // .../usb4/4-1/4-1.1/4-1.1.2/4-1.1.2.2/4-1.1.2.2:1.0
+  wxString iface = wxString::FromUTF8(resolved).AfterLast(wxT('/'));
+  wxString path = iface.BeforeFirst(wxT(':'));
+
+  if (path == iface || !path.Contains(wxT("-")))
+    return wxEmptyString;
+  return path;
+}
+#endif
+
+wxString GOMidiRtPortFactory::GetUsbPath(
+  RtMidi::Api api, const wxString &deviceName) {
+#ifdef __linux__
+  long client;
+
+  if (
+    api == RtMidi::Api::LINUX_ALSA && m_AlsaDevnamePattern.Matches(deviceName)
+    && m_AlsaDevnamePattern.GetMatch(deviceName, 3)
+         .BeforeFirst(wxT(':'))
+         .ToLong(&client))
+    return alsa_usb_path(client);
+#endif
+  return wxEmptyString;
+}
+
+wxString GOMidiRtPortFactory::GetFullName(
+  RtMidi::Api api, const wxString &apiName, const wxString &deviceName) {
+  const wxString usbPath = GetUsbPath(api, deviceName);
+
+  return GOMidiPortFactory::getInstance().ComposeDeviceName(
+    PORT_NAME,
+    apiName,
+    usbPath.IsEmpty() ? deviceName : deviceName + wxT(" usb-") + usbPath);
 }
 
 static bool hasApiNamesPopulated = false;
@@ -196,8 +266,13 @@ wxString GOMidiRtPortFactory::GetDefaultLogicalName(
 
   switch (api) {
   case RtMidi::Api::LINUX_ALSA:
-    if (m_AlsaDevnamePattern.Matches(deviceName))
+    if (m_AlsaDevnamePattern.Matches(deviceName)) {
+      const wxString usbPath = GetUsbPath(api, deviceName);
+
       logicalName = m_AlsaDevnamePattern.GetMatch(deviceName, 2);
+      if (!usbPath.IsEmpty())
+        logicalName += wxT(" usb-") + usbPath;
+    }
     break;
   case RtMidi::Api::UNIX_JACK:
     if (m_JackDevnamePattern.Matches(deviceName))
@@ -225,14 +300,20 @@ wxString GOMidiRtPortFactory::GetDefaultRegEx(
 
   switch (api) {
   case RtMidi::Api::LINUX_ALSA:
-    if (m_AlsaDevnamePattern.Matches(deviceName))
-      // Client Name:Port Name
+    if (m_AlsaDevnamePattern.Matches(deviceName)) {
+      const wxString usbPath = GetUsbPath(api, deviceName);
+
+      // Client Name:Port Name, then the USB port of the card if any
       regEx = wxString::Format(
         wxT("%s:%s"),
         GOPortFactory::escapeRegex(
           m_AlsaDevnamePattern.GetMatch(deviceName, 1)),
         GOPortFactory::escapeRegex(
           m_AlsaDevnamePattern.GetMatch(deviceName, 2)));
+      if (!usbPath.IsEmpty())
+        regEx += wxT(" [0-9]+:[0-9]+ usb-")
+          + GOPortFactory::escapeRegex(usbPath) + wxT("$");
+    }
     break;
   case RtMidi::Api::UNIX_JACK:
     if (m_JackDevnamePattern.Matches(deviceName))
